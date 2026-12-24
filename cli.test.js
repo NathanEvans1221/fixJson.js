@@ -154,4 +154,45 @@ describe("CLI (bin/cli.js)", () => {
     expect(res.stdout).toBe("")
     expect(res.stderr).toContain("JSON Syntax Error")
   })
+
+  test("--pretty 預設以 2 空格縮排輸出", () => {
+    const res = runCli(["--pretty"], "{name:test,items:[1,2]}")
+    expect(res.status).toBe(0)
+    expect(res.stdout.trimEnd()).toBe('{\n  "name": "test",\n  "items": [\n    1,\n    2\n  ]\n}')
+  })
+
+  test("--indent 4 與 --indent 0 正確控制縮排", () => {
+    const res4 = runCli(["--indent", "4"], "{a:1}")
+    expect(res4.status).toBe(0)
+    expect(res4.stdout.trimEnd()).toBe('{\n    "a": 1\n}')
+
+    const res0 = runCli(["--indent", "0"], '{\n  "a": 1,\n  "b": 2\n}')
+    expect(res0.status).toBe(0)
+    expect(res0.stdout.trimEnd()).toBe('{"a":1,"b":2}')
+
+    const resOverride = runCli(["--pretty", "--indent", "4"], "{a:1}")
+    expect(resOverride.status).toBe(0)
+    expect(resOverride.stdout.trimEnd()).toBe('{\n    "a": 1\n}')
+  })
+
+  test("--indent 無效參數回傳非零 exit code", () => {
+    for (const args of [
+      ["--indent"],
+      ["--indent", "-1"],
+      ["--indent", "2.5"],
+      ["--indent", "abc"],
+      ["--indent", "11"],
+    ]) {
+      const res = runCli(args, "{a:1}")
+      expect(res.status).toBe(1)
+      expect(res.stderr).toContain("0 到 10 之間的整數")
+    }
+  })
+
+  test("有語法錯誤時即使指定 --pretty 也不套用 JSON.stringify", () => {
+    const res = runCli(["--pretty"], '{"a"::1}')
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain("JSON Syntax Error")
+    expect(res.stdout.trim()).toBe('{"a"::1}')
+  })
 })
