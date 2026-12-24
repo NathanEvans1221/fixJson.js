@@ -33,6 +33,8 @@ export interface FixJsonResult {
  * // 向後相容 - 回傳字串
  * const result = fix_json('{name:"test"}', { returnObject: false })
  */
+export function fix_json(str: string, options: FixJsonOptions & { returnObject: false }): string
+export function fix_json(str: string, options?: FixJsonOptions & { returnObject?: true }): FixJsonResult
 export function fix_json(str: string, options?: FixJsonOptions): FixJsonResult | string
 
 export default fix_json
