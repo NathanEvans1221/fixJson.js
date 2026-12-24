@@ -1,4 +1,35 @@
+const fs = require("fs")
+const { builtinModules } = require("module")
+const path = require("path")
+const pkg = require("./package.json")
 const { fix_json } = require("./index")
+
+const ALLOWED_FIX_TYPES = new Set([
+  "missing_opening_brace",
+  "missing_opening_bracket",
+  "missing_closing_brace",
+  "missing_closing_bracket",
+  "missing_comma",
+  "trailing_comma",
+  "duplicate_comma",
+  "unquoted_key",
+  "unquoted_value",
+  "empty_value",
+  "uppercase_keyword",
+])
+
+function assertValidFixesSchema(fixes) {
+  expect(Array.isArray(fixes)).toBe(true)
+  for (const entry of fixes) {
+    expect(ALLOWED_FIX_TYPES.has(entry.type)).toBe(true)
+    expect(Number.isInteger(entry.line) && entry.line >= 1).toBe(true)
+    expect(Number.isInteger(entry.column) && entry.column >= 1).toBe(true)
+    expect(typeof entry.original).toBe("string")
+    expect(typeof entry.fixed).toBe("string")
+    expect(typeof entry.message).toBe("string")
+    expect(entry.message.length).toBeGreaterThan(0)
+  }
+}
 
 describe("fix_json", () => {
   describe("基本功能", () => {
@@ -101,7 +132,7 @@ describe("fix_json", () => {
 
     test("回傳物件格式 (預設)", () => {
       const result = fix_json('{"name":"test"}')
-      expect(result).toEqual({ result: '{"name":"test"}', error: null })
+      expect(result).toEqual({ result: '{"name":"test"}', error: null, fixes: [] })
     })
   })
 
@@ -263,6 +294,196 @@ describe("fix_json", () => {
       const { result, error } = fix_json("{sci:1.5e-3,neg:-0.25,zero:0}")
       expect(error).toBeNull()
       expect(JSON.parse(result)).toEqual({ sci: 1.5e-3, neg: -0.25, zero: 0 })
+    })
+  })
+
+  describe("Issue #17 fixes 診斷報告", () => {
+    test("合法 JSON 回傳空 fixes 陣列", () => {
+      const { result, error, fixes } = fix_json('{"name":"test","ok":true}')
+      expect(error).toBeNull()
+      expect(result).toBe('{"name":"test","ok":true}')
+      expect(fixes).toEqual([])
+    })
+
+    test("無效輸入型別回傳空 fixes 陣列", () => {
+      const { error, fixes } = fix_json("")
+      expect(error).not.toBeNull()
+      expect(fixes).toEqual([])
+    })
+
+    test("returnObject 為 false 時仍只回傳字串", () => {
+      const result = fix_json("{name:test}", { returnObject: false })
+      expect(typeof result).toBe("string")
+      expect(result).toBe('{"name":"test"}')
+    })
+
+    test("明確指出缺少 ] 與 } 以及其他修補項目", () => {
+      const input = "{name:test,active:TRUE,currency:,items:[1,2,3"
+      const { result, error, fixes } = fix_json(input)
+      expect(error).toBeNull()
+      expect(result).toBe('{"name":"test","active":true,"currency":"","items":[1,2,3]}')
+
+      const types = fixes.map((f) => f.type)
+      expect(types).toContain("unquoted_key")
+      expect(types).toContain("unquoted_value")
+      expect(types).toContain("uppercase_keyword")
+      expect(types).toContain("empty_value")
+      expect(types).toContain("missing_closing_bracket")
+      expect(types).toContain("missing_closing_brace")
+
+      const closingBracketFix = fixes.find((f) => f.type === "missing_closing_bracket")
+      const closingBraceFix = fixes.find((f) => f.type === "missing_closing_brace")
+      expect(closingBracketFix).toMatchObject({
+        line: 1,
+        column: input.length + 1,
+        original: "",
+        fixed: "]",
+        message: 'Missing closing bracket "]"',
+      })
+      expect(closingBraceFix).toMatchObject({
+        line: 1,
+        column: input.length + 1,
+        original: "",
+        fixed: "}",
+        message: 'Missing closing brace "}"',
+      })
+    })
+
+    test("記錄多餘逗號、連續逗號與缺少逗號的位置", () => {
+      const input = '{\n  "a": 1\n  "b": 2,,\n  "c": 3,\n}'
+      const { result, error, fixes } = fix_json(input)
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ a: 1, b: 2, c: 3 })
+
+      expect(fixes.find((f) => f.type === "missing_comma")).toMatchObject({ line: 3, column: 3 })
+      expect(fixes.find((f) => f.type === "duplicate_comma")).toMatchObject({ line: 3, column: 9 })
+      expect(fixes.find((f) => f.type === "trailing_comma")).toMatchObject({ line: 4, column: 9 })
+    })
+
+    test("記錄缺少開頭左陣列括號", () => {
+      const { result, error, fixes } = fix_json("1,2,3]")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual([1, 2, 3])
+      assertValidFixesSchema(fixes)
+      expect(fixes.find((f) => f.type === "missing_opening_bracket")).toMatchObject({
+        line: 1,
+        column: 6,
+        fixed: "[",
+      })
+    })
+
+    test("記錄缺少開頭左大括號", () => {
+      const { result, error, fixes } = fix_json('"name":"test","value":123}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ name: "test", value: 123 })
+      assertValidFixesSchema(fixes)
+      expect(fixes).toEqual([
+        {
+          type: "missing_opening_brace",
+          line: 1,
+          column: 1,
+          original: "",
+          fixed: "{",
+          message: 'Missing opening brace "{"',
+        },
+      ])
+    })
+
+    test("交錯括號錯誤明確回報缺少右陣列括號", () => {
+      const { result, error, fixes } = fix_json('{"items":[1,2,3}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ items: [1, 2, 3] })
+      assertValidFixesSchema(fixes)
+      expect(fixes.find((f) => f.type === "missing_closing_bracket")).toMatchObject({
+        line: 1,
+        column: 16,
+        fixed: "]",
+        message: 'Missing closing bracket "]"',
+      })
+    })
+
+    test("陣列開頭多餘逗號記錄 duplicate_comma", () => {
+      const { result, error, fixes } = fix_json("[,1,2,3]")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual([1, 2, 3])
+      assertValidFixesSchema(fixes)
+      expect(fixes).toHaveLength(1)
+      expect(fixes[0]).toMatchObject({
+        type: "duplicate_comma",
+        line: 1,
+        column: 2,
+      })
+    })
+
+    test("字串內容不會觸發假陽性 fixes", () => {
+      const { result, error, fixes } = fix_json('{"msg":"{name:test,ok:TRUE,items:[1,2,3",}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ msg: "{name:test,ok:TRUE,items:[1,2,3" })
+      assertValidFixesSchema(fixes)
+      expect(fixes).toHaveLength(1)
+      expect(fixes[0].type).toBe("trailing_comma")
+    })
+
+    test("輸入開頭有空白與換行時保留原始行號與欄號", () => {
+      const { result, error, fixes } = fix_json("\n  {name:1}\n")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ name: 1 })
+      assertValidFixesSchema(fixes)
+      expect(fixes[0]).toMatchObject({
+        type: "unquoted_key",
+        line: 2,
+        column: 4,
+      })
+    })
+
+    test("多行無法修復的錯誤回報實際行號", () => {
+      const { error } = fix_json('{\n  "a": 1,\n  "b": :2\n}')
+      expect(error).toContain("line 3")
+    })
+
+    test("所有範例修復項目皆符合 fixes schema 不變量", () => {
+      const inputs = [
+        "{name:test,active:TRUE,currency:,items:[1,2,3",
+        '{\n  "a": 1\n  "b": 2,,\n  "c": 3,\n}',
+        '"name":"test","value":123}',
+        "1,2,3]",
+      ]
+      for (const input of inputs) {
+        const { fixes } = fix_json(input)
+        assertValidFixesSchema(fixes)
+      }
+    })
+  })
+
+  describe("零依賴與發佈白名單守護測試", () => {
+    const builtins = new Set(builtinModules.map((m) => m.replace(/^node:/, "")))
+
+    test("package.json 無任何執行期依賴", () => {
+      expect(pkg.dependencies).toBeUndefined()
+      expect(pkg.optionalDependencies).toBeUndefined()
+      expect(pkg.peerDependencies).toBeUndefined()
+    })
+
+    test("執行期檔案僅引用 Node 內建模組或專案相對路徑", () => {
+      const runtimeFiles = ["index.js", "index.mjs", "bin/cli.js"]
+      const importRegex = /(?:require\(\s*["']([^"']+)["']\s*\)|import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["'])/g
+
+      for (const relPath of runtimeFiles) {
+        const source = fs.readFileSync(path.join(__dirname, relPath), "utf8")
+        let match
+        while ((match = importRegex.exec(source)) !== null) {
+          const specifier = match[1] || match[2]
+          const isRelative = specifier.startsWith("./") || specifier.startsWith("../")
+          const normalized = specifier.replace(/^node:/, "")
+          expect(isRelative || builtins.has(normalized)).toBe(true)
+        }
+      }
+    })
+
+    test("package.json files 白名單包含所有執行期必要檔案", () => {
+      for (const required of ["index.js", "index.mjs", "index.d.ts", "bin/", "assets/logo.svg"]) {
+        expect(pkg.files).toContain(required)
+      }
     })
   })
 })

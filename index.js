@@ -5,38 +5,58 @@ const JSON_NUMBER_REGEX = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
  *
  * @param {string} str
  * @param {object} options
- * @param {boolean} options.returnObject - 回傳物件格式 { result, error }，預設 true
+ * @param {boolean} options.returnObject - 回傳物件格式 { result, error, fixes }，預設 true
  * @param {boolean} options.fixMissingComma - 自動修復漏逗號，預設 true
- * @returns {string | { result: string, error: string | null }}
+ * @returns {string | { result: string, error: string | null, fixes: Array<{ type: string, line: number, column: number, original: string, fixed: string, message: string }> }}
  */
 function fix_json(str, options = {}) {
   const { returnObject = true, fixMissingComma = true } = options
 
   if (!str || typeof str !== "string") {
     const error = "Input is not a valid string"
-    return returnObject ? { result: str, error } : str
+    return returnObject ? { result: str, error, fixes: [] } : str
   }
 
+  const leadingEnd = readWhitespace(str, 0)
+  const baseOffset = positionToLineColumn(str, leadingEnd)
   const trimmed = str.trim()
 
   // 合法 JSON 直接回傳，避免正則或掃描過程意外改動原始資料與型別
   try {
     JSON.parse(trimmed)
-    return returnObject ? { result: trimmed, error: null } : trimmed
+    return returnObject ? { result: trimmed, error: null, fixes: [] } : trimmed
   } catch (_) {
     // 繼續進入修復流程
   }
 
-  const repaired = repairJsonString(trimmed, fixMissingComma)
+  const { result: repaired, fixes } = repairJsonString(trimmed, fixMissingComma, baseOffset)
 
   let error = null
   try {
     JSON.parse(repaired)
   } catch (e) {
-    error = parseJsonError(e.message, repaired)
+    error = parseJsonError(e.message, repaired, baseOffset)
   }
 
-  return returnObject ? { result: repaired, error } : repaired
+  return returnObject ? { result: repaired, error, fixes } : repaired
+}
+
+function positionToLineColumn(str, pos, baseOffset = { line: 1, column: 1 }) {
+  let line = 1
+  let column = 1
+  const limit = Math.min(pos, str.length)
+  for (let idx = 0; idx < limit; idx++) {
+    if (str[idx] === "\n") {
+      line++
+      column = 1
+    } else {
+      column++
+    }
+  }
+  if (line === 1) {
+    return { line: baseOffset.line, column: baseOffset.column + column - 1 }
+  }
+  return { line: baseOffset.line + line - 1, column }
 }
 
 function isWhitespace(char) {
@@ -121,20 +141,27 @@ function looksLikeObjectKeyStart(str, start) {
 }
 
 /**
- * 字串感知的 JSON 修復掃描器，並以 stack 維持括號開啟順序
+ * 字串感知的 JSON 修復掃描器，並以 stack 維持括號開啟順序與記錄修復清單
  * @param {string} str
  * @param {boolean} fixMissingComma
- * @returns {string}
+ * @param {{ line: number, column: number }} baseOffset
+ * @returns {{ result: string, fixes: Array<{ type: string, line: number, column: number, original: string, fixed: string, message: string }> }}
  */
-function repairJsonString(str, fixMissingComma) {
+function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 1 }) {
   const stack = []
+  const fixes = []
   let prefix = ""
   let output = ""
   let i = 0
 
   const topFrame = () => stack[stack.length - 1]
 
-  const closeTop = () => {
+  const recordFix = (pos, type, original, fixed, message) => {
+    const { line, column } = positionToLineColumn(str, pos, baseOffset)
+    fixes.push({ type, line, column, original, fixed, message })
+  }
+
+  const popTop = () => {
     const frame = stack.pop()
     output += frame.kind === "{" ? "}" : "]"
     if (stack.length > 0) {
@@ -142,7 +169,19 @@ function repairJsonString(str, fixMissingComma) {
     }
   }
 
-  const handleCloseChar = (closer) => {
+  const insertMissingClose = (pos) => {
+    const isBrace = topFrame().kind === "{"
+    recordFix(
+      pos,
+      isBrace ? "missing_closing_brace" : "missing_closing_bracket",
+      "",
+      isBrace ? "}" : "]",
+      isBrace ? 'Missing closing brace "}"' : 'Missing closing bracket "]"'
+    )
+    popTop()
+  }
+
+  const handleCloseChar = (closer, pos) => {
     const targetKind = closer === "}" ? "{" : "["
     let matchIndex = -1
     for (let j = stack.length - 1; j >= 0; j--) {
@@ -153,19 +192,28 @@ function repairJsonString(str, fixMissingComma) {
     }
 
     if (matchIndex === -1) {
+      const isBrace = targetKind === "{"
+      recordFix(
+        pos,
+        isBrace ? "missing_opening_brace" : "missing_opening_bracket",
+        "",
+        targetKind,
+        isBrace ? 'Missing opening brace "{"' : 'Missing opening bracket "["'
+      )
       prefix = targetKind + prefix
       output += closer
       return
     }
 
     while (stack.length - 1 > matchIndex) {
-      closeTop()
+      insertMissingClose(pos)
     }
-    closeTop()
+    popTop()
   }
 
   // 若輸入直接以 key: value 開頭，先補上左大括號
   if (looksLikeObjectKeyStart(str, 0)) {
+    recordFix(0, "missing_opening_brace", "", "{", 'Missing opening brace "{"')
     stack.push({ kind: "{", state: "key" })
     output += "{"
   }
@@ -198,7 +246,7 @@ function repairJsonString(str, fixMissingComma) {
       }
       if (char === "}" || char === "]") {
         output += ws
-        handleCloseChar(char)
+        handleCloseChar(char, i)
         i++
         continue
       }
@@ -216,18 +264,19 @@ function repairJsonString(str, fixMissingComma) {
     if (frame.state === "key") {
       if (char === "}") {
         output += ws
-        handleCloseChar("}")
+        handleCloseChar("}", i)
         i++
         continue
       }
       if (char === "]") {
         output += ws
-        handleCloseChar("]")
+        handleCloseChar("]", i)
         i++
         continue
       }
       if (char === ",") {
         // 略過物件開頭或連續的多餘逗號
+        recordFix(i, "duplicate_comma", ",", "", "Removed extra comma")
         output += ws
         i++
         continue
@@ -259,7 +308,9 @@ function repairJsonString(str, fixMissingComma) {
         i++
       }
       const rawKey = str.slice(keyStart, i)
-      output += ws + JSON.stringify(rawKey)
+      const quotedKey = JSON.stringify(rawKey)
+      recordFix(keyStart, "unquoted_key", rawKey, quotedKey, `Key ${quotedKey} is missing quotes`)
+      output += ws + quotedKey
       frame.state = "colon"
       continue
     }
@@ -273,7 +324,7 @@ function repairJsonString(str, fixMissingComma) {
       }
       if (char === "}" || char === "]") {
         output += ws
-        handleCloseChar(char)
+        handleCloseChar(char, i)
         i++
         continue
       }
@@ -298,19 +349,22 @@ function repairJsonString(str, fixMissingComma) {
       }
       if (char === "}" || char === "]") {
         if (frame.kind === "{") {
+          recordFix(i, "empty_value", "", '""', 'Empty value filled with ""')
           output += '""'
         }
         output += ws
-        handleCloseChar(char)
+        handleCloseChar(char, i)
         i++
         continue
       }
       if (char === ",") {
         if (frame.kind === "{") {
           // 空值欄位自動補成空字串
+          recordFix(i, "empty_value", "", '""', 'Empty value filled with ""')
           output += '""'
           frame.state = "afterValue"
         } else {
+          recordFix(i, "duplicate_comma", ",", "", "Removed extra comma")
           output += ws
           i++
         }
@@ -361,7 +415,20 @@ function repairJsonString(str, fixMissingComma) {
       const rawSlice = str.slice(valueStart, i)
       const rawValue = rawSlice.trimEnd()
       const trailingWs = rawSlice.slice(rawValue.length)
-      output += ws + formatScalarToken(rawValue) + trailingWs
+      const formatted = formatScalarToken(rawValue)
+      const lower = rawValue.toLowerCase()
+      if ((lower === "true" || lower === "false" || lower === "null") && rawValue !== lower) {
+        recordFix(
+          valueStart,
+          "uppercase_keyword",
+          rawValue,
+          lower,
+          `Keyword "${rawValue}" should be lowercase "${lower}"`
+        )
+      } else if (formatted !== rawValue) {
+        recordFix(valueStart, "unquoted_value", rawValue, formatted, `String value ${formatted} is missing quotes`)
+      }
+      output += ws + formatted + trailingWs
       frame.state = "afterValue"
       continue
     }
@@ -379,11 +446,23 @@ function repairJsonString(str, fixMissingComma) {
 
       if (lookahead >= str.length || str[lookahead] === "}" || str[lookahead] === "]") {
         // 移除物件或陣列結尾的單一或連續多餘逗號
+        const removed = str.slice(i, lookahead).replace(/[^,]/g, "")
+        recordFix(
+          i,
+          "trailing_comma",
+          removed,
+          "",
+          removed.length > 1 ? "Removed trailing commas" : "Removed trailing comma"
+        )
         output += ws + trailingWs
         i = lookahead
         continue
       }
 
+      const rawCommas = str.slice(i, lastCommaEnd)
+      if (rawCommas.replace(/[^,]/g, "").length > 1) {
+        recordFix(i, "duplicate_comma", rawCommas, ",", "Removed duplicate comma")
+      }
       output += ws + ","
       frame.state = frame.kind === "{" ? "key" : "value"
       i = lastCommaEnd
@@ -392,25 +471,31 @@ function repairJsonString(str, fixMissingComma) {
 
     if (char === "}" || char === "]") {
       output += ws
-      handleCloseChar(char)
+      handleCloseChar(char, i)
       i++
       continue
     }
 
     // 缺少逗號時依選項決定是否自動補上
-    output += fixMissingComma ? "," + ws : ws
+    if (fixMissingComma) {
+      recordFix(i, "missing_comma", "", ",", "Inserted missing comma")
+      output += "," + ws
+    } else {
+      output += ws
+    }
     frame.state = frame.kind === "{" ? "key" : "value"
   }
 
   // 若輸入停在物件冒號後方，先補空字串再依開啟順序補齊括號
   if (stack.length > 0 && topFrame().kind === "{" && topFrame().state === "value") {
+    recordFix(str.length, "empty_value", "", '""', 'Empty value filled with ""')
     output += '""'
   }
   while (stack.length > 0) {
-    closeTop()
+    insertMissingClose(str.length)
   }
 
-  return prefix + output
+  return { result: prefix + output, fixes }
 }
 
 /**
@@ -452,14 +537,13 @@ function findErrorPosition(message, str) {
  * 解析 JSON 錯誤訊息
  * @param {string} message
  * @param {string} str
+ * @param {{ line: number, column: number }} baseOffset
  * @returns {string}
  */
-function parseJsonError(message, str) {
+function parseJsonError(message, str, baseOffset = { line: 1, column: 1 }) {
   const pos = findErrorPosition(message, str)
   if (pos >= 0) {
-    const lines = str.substring(0, pos).split("\n")
-    const line = lines.length
-    const column = lines[lines.length - 1].length + 1
+    const { line, column } = positionToLineColumn(str, pos, baseOffset)
     const contextStart = Math.max(0, pos - 20)
     const contextEnd = Math.min(str.length, pos + 20)
     const context = str.substring(contextStart, contextEnd).replace(/\n/g, "\\n")

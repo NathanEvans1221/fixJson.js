@@ -1,6 +1,34 @@
+export type FixEntryType =
+  | "missing_opening_brace"
+  | "missing_opening_bracket"
+  | "missing_closing_brace"
+  | "missing_closing_bracket"
+  | "missing_comma"
+  | "trailing_comma"
+  | "duplicate_comma"
+  | "unquoted_key"
+  | "unquoted_value"
+  | "empty_value"
+  | "uppercase_keyword"
+
+export interface FixEntry {
+  /** 修復類型代碼 */
+  type: FixEntryType
+  /** 1-indexed 行號 */
+  line: number
+  /** 1-indexed 欄號 */
+  column: number
+  /** 原始片段 */
+  original: string
+  /** 修補後片段 */
+  fixed: string
+  /** 簡明英文說明 */
+  message: string
+}
+
 export interface FixJsonOptions {
   /**
-   * 回傳物件格式 { result, error }，設為 false 回傳字串
+   * 回傳物件格式 { result, error, fixes }，設為 false 回傳字串
    * @default true
    */
   returnObject?: boolean
@@ -16,6 +44,8 @@ export interface FixJsonResult {
   result: string
   /** 錯誤訊息，修復失敗時會包含行號與位置 */
   error: string | null
+  /** 已執行的修復診斷清單（合法 JSON 時為空陣列） */
+  fixes: FixEntry[]
 }
 
 /**
@@ -27,7 +57,7 @@ export interface FixJsonResult {
  *
  * @example
  * // 回傳物件格式
- * const { result, error } = fix_json('{name:"test"}')
+ * const { result, error, fixes } = fix_json('{name:"test"}')
  *
  * @example
  * // 向後相容 - 回傳字串

@@ -15,7 +15,8 @@
 ## 文件同步規範
 
 - `README.md`（英文預設版）、`README.zh-TW.md`（繁體中文）、`README.zh-CN.md`（簡體中文）與 `README.ja.md`（日文）**必須保持同步更新**。
-- 凡是修改安裝方式、功能說明、環境需求、CLI 選項、API 範例、選項表、測試／檢查指令、更新日誌或發佈說明，必須在同一次變更中同時更新全部四份檔案。
+- 凡是修改安裝方式、功能說明、環境需求、CLI 選項、API 範例、選項表、測試／檢查指令或發佈說明，必須在同一次變更中同時更新全部四份檔案。
+- **更新日誌統一記錄於 `CHANGELOG.md`**（英文，Keep a Changelog 格式），四份 README 僅保留連結至 `./CHANGELOG.md`，不重複維護內文。
 - 四份檔案頂部必須保留四向語言切換連結：
   - `README.md`：`English | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)`
   - `README.zh-TW.md`：`[English](./README.md) | 繁體中文 | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)`

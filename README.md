@@ -10,9 +10,10 @@ English | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) 
 ```javascript
 // Malformed input from a log / legacy API
 const bad = '{name:test,active:TRUE,currency:,items:[1,2,3'
-const { result, error } = fix_json(bad)
+const { result, error, fixes } = fix_json(bad)
 // result => '{"name":"test","active":true,"currency":"","items":[1,2,3]}'
 // error  => null (or line, column & context when unfixable)
+// fixes  => exact list of changes, e.g. missing_closing_bracket "]", missing_closing_brace "}"
 ```
 
 ### When to use it
@@ -62,6 +63,12 @@ fix-json-format input.json -o output.json
 # Disable missing-comma auto-repair
 fix-json-format input.json --no-fix-comma
 
+# Read-only check (prints every issue to stderr, exits 1 if any issue is found)
+fix-json-format input.json --check
+
+# Repair and print the diagnostic fix list to stderr
+fix-json-format input.json --report
+
 # Show help
 fix-json-format --help
 ```
@@ -80,11 +87,15 @@ import fixJson from "fix-json-format"
 
 ## API Examples
 ```javascript
-// Object return format (default) - includes error details
-const { result, error } = fix_json(str)
+// Object return format (default) - includes error details and fixes list
+const { result, error, fixes } = fix_json(str)
 if (error) {
   console.error(error)
   // Output: JSON Syntax Error at line 1, column 10: ...
+}
+if (fixes.length > 0) {
+  console.log(fixes)
+  // [{ type: "missing_closing_bracket", line: 1, column: 16, original: "", fixed: "]", message: 'Missing closing bracket "]"' }]
 }
 
 // Backward-compatible string return (automatically narrowed to `string` in TypeScript)
@@ -94,7 +105,7 @@ const strResult = fix_json(str, { returnObject: false })
 # ⚙️ Options
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| returnObject | boolean | true | Return `{ result, error }`; set to `false` to return a string |
+| returnObject | boolean | true | Return `{ result, error, fixes }`; set to `false` to return a string |
 | fixMissingComma | boolean | true | Automatically insert missing commas |
 
 # 🧪 Testing & Checks
@@ -119,37 +130,7 @@ echo '{name:"test"}' | npx fix-json-format
 ```
 
 # 📋 Changelog
-
-## v1.1.1
-- Switched default `README.md` to English and added `README.zh-TW.md` (Traditional Chinese), `README.zh-CN.md` (Simplified Chinese), and `README.ja.md` (Japanese) with bidirectional language switchers
-- Added `AGENTS.md` documenting multi-language README sync rules and project conventions
-
-## v1.1.0
-- Refactored `fix_json` core to use a `JSON.parse` fast path, string-aware scanner, and stack-based bracket balancing; preserves escapes and string contents, fills empty values with `""`, lowercases unquoted `TRUE` / `FALSE` / `NULL`, and supports Node.js 24 V8 error location lookup (#1 / PR #6)
-- Added `index.mjs` wrapper to fix ESM default exports and added TypeScript overloads in `index.d.ts` (#2 / PR #8)
-- Excluded `test.js` from Jest to prevent worker crashes, fixed legacy false positives, resolved conflicting tests, and added edge-case coverage (#3 / PR #7)
-- Hardened CLI (explicit `-`, reject unknown flags and missing `-o` argument, `try/catch` around writes, `--no-fix-comma`) and added `cli.test.js` (#4 / PR #9)
-- Added `files` allowlist and `engines.node` (`>=20.19.0`) in `package.json`, migrated to ESLint 10 flat config, configured Prettier, and added GitHub Actions CI (#5 / PR #10)
-
-## v1.0.3
-- Added CLI tool
-
-## v1.0.2
-- Added TypeScript type definitions (`.d.ts`)
-- Added ESM module support
-- Synced package version
-
-## v1.0.1
-- Added trailing/duplicate comma repair
-- Added unbalanced bracket repair
-- Added unquoted string value repair
-- Performance improvements (grouped stages + replacement table)
-
-## v1.0.0
-- Initial release
-- Fix unquoted keys/values, missing commas, and empty values
-- Support `null`/`true`/`false`, numbers, timestamps, IP addresses, and multiline JSON
-- Error reporting with line and column hints
+See [CHANGELOG.md](./CHANGELOG.md).
 
 # 🚀 Publishing to npm
 See the release and publishing guide in [docs/RELEASING.md](./docs/RELEASING.md).
