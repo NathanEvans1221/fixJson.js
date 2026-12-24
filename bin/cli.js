@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 
 const path = require("path")
-const { fix_json } = require(path.join(__dirname, ".."))
 const fs = require("fs")
+const { fix_json } = require(path.join(__dirname, ".."))
 
 const args = process.argv.slice(2)
 let showHelp = false
 let showVersion = false
 let outputFile = null
 let inputFile = null
+let readFromStdin = false
+let fixMissingComma = true
 
 for (let i = 0; i < args.length; i++) {
   const arg = args[i]
@@ -16,9 +18,30 @@ for (let i = 0; i < args.length; i++) {
     showHelp = true
   } else if (arg === "-v" || arg === "--version") {
     showVersion = true
+  } else if (arg === "--no-fix-comma") {
+    fixMissingComma = false
   } else if (arg === "-o" || arg === "--output") {
-    outputFile = args[++i]
-  } else if (!arg.startsWith("-")) {
+    const nextArg = args[i + 1]
+    if (!nextArg || nextArg.startsWith("-")) {
+      console.error(`錯誤: 選項 "${arg}" 需要指定輸出檔案路徑`)
+      process.exit(1)
+    }
+    outputFile = nextArg
+    i++
+  } else if (arg === "-") {
+    if (inputFile) {
+      console.error("錯誤: 不可同時指定輸入檔案與標準輸入 (-)")
+      process.exit(1)
+    }
+    readFromStdin = true
+  } else if (arg.startsWith("-")) {
+    console.error(`錯誤: 未知的選項 "${arg}"`)
+    process.exit(1)
+  } else {
+    if (readFromStdin || inputFile) {
+      console.error(`錯誤: 多餘的輸入參數 "${arg}"`)
+      process.exit(1)
+    }
     inputFile = arg
   }
 }
@@ -35,16 +58,33 @@ if (showHelp) {
 用法: fix-json-format [選項] [檔案]
 
 選項:
-  -h, --help     顯示說明
-  -v, --version  顯示版本
-  -o, --output   輸出到檔案
-  -              從標準輸入讀取
+  -h, --help         顯示說明
+  -v, --version      顯示版本
+  -o, --output       輸出到檔案
+  --no-fix-comma     停用自動修復漏逗號
+  -                  從標準輸入讀取
 
 範例:
   fix-json-format input.json
   cat input.json | fix-json-format
-  fix-json-format input.json -o output.json`)
+  cat input.json | fix-json-format -
+  fix-json-format input.json -o output.json
+  fix-json-format input.json --no-fix-comma`)
   process.exit(0)
+}
+
+function writeOutput(filePath, content) {
+  if (!filePath) {
+    console.log(content)
+    return true
+  }
+  try {
+    fs.writeFileSync(filePath, content, "utf8")
+    return true
+  } catch (e) {
+    console.error(`錯誤: 無法寫入檔案 "${filePath}" (${e.message})`)
+    return false
+  }
 }
 
 let input
@@ -56,6 +96,13 @@ if (inputFile) {
     console.error(`錯誤: 無法讀取檔案 "${inputFile}"`)
     process.exit(1)
   }
+} else if (readFromStdin) {
+  try {
+    input = fs.readFileSync(0, "utf8")
+  } catch (e) {
+    console.error(`錯誤: 無法讀取標準輸入 (${e.message})`)
+    process.exit(1)
+  }
 } else {
   if (process.stdin.isTTY) {
     console.error("錯誤: 請提供輸入檔案或使用標準輸入")
@@ -64,20 +111,14 @@ if (inputFile) {
   input = fs.readFileSync(0, "utf8")
 }
 
-const { result, error } = fix_json(input)
+const { result, error } = fix_json(input, { fixMissingComma })
 
 if (error) {
   console.error(error)
-  if (outputFile) {
-    fs.writeFileSync(outputFile, result, "utf8")
-  } else {
-    console.log(result)
-  }
+  writeOutput(outputFile, result)
   process.exit(1)
 }
 
-if (outputFile) {
-  fs.writeFileSync(outputFile, result, "utf8")
-} else {
-  console.log(result)
+if (!writeOutput(outputFile, result)) {
+  process.exit(1)
 }
