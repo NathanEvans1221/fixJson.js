@@ -189,4 +189,61 @@ describe("fix_json", () => {
       expect(error).toContain("column")
     })
   })
+
+  describe("Issue #1 回歸測試", () => {
+    test("跳脫字元與字串內結構字元在修復流程中不被破壞", () => {
+      const input = '{"msg":"say \\"hi\\"","brace":"hello { world","comma":"a,} b","token":"0bottomLine0",}'
+      const { result, error } = fix_json(input)
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({
+        msg: 'say "hi"',
+        brace: "hello { world",
+        comma: "a,} b",
+        token: "0bottomLine0",
+      })
+    })
+
+    test("大寫布林與 NULL 自動轉小寫並保留型別", () => {
+      const { result, error } = fix_json("{ok:TRUE,off:FALSE,empty:NULL,num:-12.5,arr:[TRUE,FALSE,NULL]}")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({
+        ok: true,
+        off: false,
+        empty: null,
+        num: -12.5,
+        arr: [true, false, null],
+      })
+    })
+
+    test("未加引號的多筆日期、IP 與 URL 正確轉換", () => {
+      const input =
+        "{a:2022-02-22T06:32:26.000Z,b:2022-02-23 01:15:06.995,ip:::ffff:210.242.152.252,url:https://example.com:8080/a}"
+      const { result, error } = fix_json(input)
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({
+        a: "2022-02-22T06:32:26.000Z",
+        b: "2022-02-23 01:15:06.995",
+        ip: "::ffff:210.242.152.252",
+        url: "https://example.com:8080/a",
+      })
+    })
+
+    test("尾端空值欄位補成空字串", () => {
+      const { result, error } = fix_json('{"name":}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ name: "" })
+    })
+
+    test("未加引號 key 缺失逗號與中文 key 補逗號", () => {
+      const { result, error } = fix_json('{姓名:小明 "age":20 "url":"https://a.com:80"}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ 姓名: "小明", age: 20, url: "https://a.com:80" })
+    })
+
+    test("Node 24 Unexpected token 錯誤仍包含 line 與 column", () => {
+      const { error } = fix_json('{"a"::1}')
+      expect(error).toContain("line")
+      expect(error).toContain("column")
+    })
+  })
 })
