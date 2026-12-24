@@ -332,7 +332,14 @@ function repairJsonString(str, fixMissingComma) {
       const valueStart = i
       if (frame.kind === "{") {
         // 物件的未加引號純量值允許含冒號與空白（例如時間、IP、URL），遇結構字元或換行才結束
-        while (i < str.length && str[i] !== "," && str[i] !== "}" && str[i] !== "]" && str[i] !== "\n" && str[i] !== "\r") {
+        while (
+          i < str.length &&
+          str[i] !== "," &&
+          str[i] !== "}" &&
+          str[i] !== "]" &&
+          str[i] !== "\n" &&
+          str[i] !== "\r"
+        ) {
           if (str[i] === '"' && i > valueStart && isWhitespace(str[i - 1]) && looksLikeObjectKeyStart(str, i)) {
             break
           }
@@ -419,7 +426,9 @@ function findErrorPosition(message, str) {
   }
 
   // Node 24 的 Unexpected token 訊息可能不含 position，改由片段反查
-  const snippetMatch = message.match(/^Unexpected token '((?:\\'|[^'])+)', (\.\.\.)?"([\s\S]*?)"(\.\.\.)? is not valid JSON$/)
+  const snippetMatch = message.match(
+    /^Unexpected token '((?:\\'|[^'])+)', (\.\.\.)?"([\s\S]*?)"(\.\.\.)? is not valid JSON$/
+  )
   if (!snippetMatch) {
     return -1
   }
