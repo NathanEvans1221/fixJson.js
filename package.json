@@ -1,6 +1,6 @@
 {
   "name": "fix-json-format",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Zero-dependency JSON diagnostics and repair — pinpoint syntax errors and safely fix malformed JSON, with CLI & TypeScript support",
   "main": "index.js",
   "module": "index.mjs",

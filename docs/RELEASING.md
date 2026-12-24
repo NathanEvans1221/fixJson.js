@@ -6,7 +6,7 @@ npm login
 ```
 
 * 📤 發佈 npm
-📝 修改 `package.json` 的 `version` 後
+📝 先調整 `package.json` 的 `version`（否則會報錯 `You cannot publish over the previously published versions`）
 ```bash
 npm publish
 ```

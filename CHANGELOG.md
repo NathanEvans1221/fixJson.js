@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 ### Added
 - Add CLI `--pretty` (2-space indent) and `--indent <0-10>` formatting options with input validation and tests (#15)
 - Add `typescript` devDependency, `types.test-d.ts` (including overload and `@ts-expect-error` assertions), `npm run typecheck`, and CI typecheck step (#13)
