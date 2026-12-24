@@ -158,8 +158,9 @@ describe("fix_json", () => {
     })
 
     test("缺少左陣列括號", () => {
-      const { result, error } = fix_json('"items"]:1,2,3]')
+      const { result, error } = fix_json("1,2,3]")
       expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual([1, 2, 3])
     })
   })
 
@@ -173,18 +174,18 @@ describe("fix_json", () => {
 
   describe("錯誤處理", () => {
     test("無法修復的錯誤應回傳 error", () => {
-      const { result, error } = fix_json('{"name":,"value":123}')
+      const { error } = fix_json('{"a"::1}')
       expect(error).not.toBeNull()
       expect(error).toContain("JSON Syntax Error")
     })
 
     test("無效輸入應回傳 error", () => {
-      const { result, error } = fix_json("")
+      const { error } = fix_json("")
       expect(error).not.toBeNull()
     })
 
     test("錯誤訊息包含位置資訊", () => {
-      const { error } = fix_json('{"name":}')
+      const { error } = fix_json('{"name":"unterminated')
       expect(error).toContain("line")
       expect(error).toContain("column")
     })
@@ -244,6 +245,24 @@ describe("fix_json", () => {
       const { error } = fix_json('{"a"::1}')
       expect(error).toContain("line")
       expect(error).toContain("column")
+    })
+
+    test("巢狀陣列與物件缺右括號依開啟順序補齊", () => {
+      const { result, error } = fix_json('{"a":[{"b":1')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ a: [{ b: 1 }] })
+    })
+
+    test("Windows 跳脫路徑與保留字佔位符不被誤改", () => {
+      const { result, error } = fix_json('{"path":"C:\\\\temp\\\\a.txt","tag":"@@ffff@1.2.3.4",}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ path: "C:\\temp\\a.txt", tag: "@@ffff@1.2.3.4" })
+    })
+
+    test("科學記號、負數與零值保留數字型別", () => {
+      const { result, error } = fix_json("{sci:1.5e-3,neg:-0.25,zero:0}")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ sci: 1.5e-3, neg: -0.25, zero: 0 })
     })
   })
 })

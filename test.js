@@ -51,7 +51,8 @@ const testCases = [
   },
   {
     name: "無法修復的錯誤",
-    input: '{"name":,"value":123}',
+    input: '{"a"::1}',
+    expectError: true,
   },
   {
     name: "多行 JSON",
@@ -104,9 +105,9 @@ let failed = 0
 
 console.log("🧪 Running fix_json tests...\n")
 
-testCases.forEach(({ name, input, options }) => {
+testCases.forEach(({ name, input, options, expectError = false }) => {
   const result = fix_json(input, options)
-  
+
   if (options?.returnObject === false) {
     if (typeof result === "string") {
       console.log(`✅ ${name} (backward compatible)`)
@@ -121,6 +122,17 @@ testCases.forEach(({ name, input, options }) => {
   const { result: fixedStr, error } = result
   const isValid = error === null
 
+  if (expectError) {
+    if (!isValid) {
+      console.log(`✅ ${name} (expected error: ${error.split("\n")[0]})`)
+      passed++
+    } else {
+      console.log(`❌ ${name} - Expected error, but got valid JSON: ${fixedStr}`)
+      failed++
+    }
+    return
+  }
+
   if (isValid) {
     try {
       JSON.parse(fixedStr)
@@ -131,8 +143,8 @@ testCases.forEach(({ name, input, options }) => {
       failed++
     }
   } else {
-    console.log(`⚠️  ${name} - Error detected: ${error.split("\n")[0]}`)
-    passed++
+    console.log(`❌ ${name} - Failed: ${error.split("\n")[0]}`)
+    failed++
   }
 })
 
