@@ -26,6 +26,7 @@ _Last updated: 2026-12-24_
 - Merge: Merge pull request #8 from chiisen/fix/issue-2-esm-types
 - Merge: Merge pull request #9 from chiisen/fix/issue-4-cli
 - Merge: Merge pull request #10 from chiisen/chore/issue-5-packaging-lint-ci
+- Merge: Merge pull request #11 from chiisen/chore/track-projectmem
 
 ## Key files
 - `README.md`
@@ -38,8 +39,8 @@ _Last updated: 2026-12-24_
 - `.prettierrc.json`
 - `.eslintrc.json`
 - `setup_git_sync.ps1`
-- `package-lock.json`
 - `opencode.json`
+- `package-lock.json`
 - `git_commit.js`
 - `.vscode/settings.json`
 - `index.mjs`
