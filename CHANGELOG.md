@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add zero-dependency, diagnostic-schema, and CLI read-only guardian tests
 
 ### Changed
+- Updated `package.json` `description` and `keywords` for JSON diagnostics/repair discoverability, published GitHub Release `v1.1.1`, and recorded `devDependencies` audit result (`0` critical/high/low, `18` moderate exclusively in Jest transitive `glob`/`minimatch`; runtime `0` vulnerabilities) (#14)
 - Extracted release history from all four READMEs into this single `CHANGELOG.md`
 
 ## [1.1.1] - 2026-12-24
