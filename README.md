@@ -139,12 +139,4 @@ echo '{name:"test"}' | npx fix-json-format
 - Error reporting with line and column hints
 
 # 🚀 Publishing to npm
-* 🔑 First-time login
-```bash
-npm login
-```
-
-* 📤 Publish after updating `version` in `package.json`
-```bash
-npm publish
-```
+See the release and publishing guide in [docs/RELEASING.md](./docs/RELEASING.md).

@@ -139,12 +139,4 @@ echo '{name:"test"}' | npx fix-json-format
 - 行番号・列番号付きのエラー通知機能
 
 # 🚀 npm への公開
-* 🔑 初回ログイン
-```bash
-npm login
-```
-
-* 📤 `package.json` の `version` を更新後に公開
-```bash
-npm publish
-```
+公開・リリース手順は [docs/RELEASING.md](./docs/RELEASING.md) を参照してください。

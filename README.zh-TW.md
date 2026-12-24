@@ -145,13 +145,4 @@ echo '{name:"test"}' | npx fix-json-format
 - 錯誤提示功能
 
 # 🚀 npm 版本發佈
-* 🔑 首次登入 npm
-```
-npm login
-```
-
-* 📤 發佈 npm
-📝 修改 package.json 的 version 後
-```
-npm publish
-```
+發佈與上架步驟已移至獨立文件：[docs/RELEASING.md](./docs/RELEASING.md)。
