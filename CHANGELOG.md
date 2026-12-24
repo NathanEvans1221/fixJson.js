@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Add `typescript` devDependency, `types.test-d.ts` (including overload and `@ts-expect-error` assertions), `npm run typecheck`, and CI typecheck step (#13)
 - Support converting single-quoted strings (`single_quoted_string`), stripping JSONC `//` and `/* */` comments (`json_comment`), escaping literal newlines in strings (`unescaped_newline`), and removing extra closing braces/brackets after a closed top-level container (`extra_closing_brace` / `extra_closing_bracket`) (#12)
 - Return a `fixes` diagnostic array by default from `fix_json()` (`{ result, error, fixes }`) with `type`, 1-indexed `line`/`column`, `original`, `fixed`, and `message` for each repair; valid JSON returns `fixes: []` (#17)
 - Preserve original 1-indexed `line`/`column` offsets when input has leading whitespace or newlines
