@@ -97,4 +97,61 @@ describe("CLI (bin/cli.js)", () => {
     expect(res.stderr).toContain("無法寫入檔案")
     expect(res.stderr).not.toContain("at Object.")
   })
+
+  test("--check 對合法 JSON 回傳 exit code 0 且不輸出修復結果", () => {
+    const res = runCli(["--check"], '{"a":1,"ok":true}')
+    expect(res.status).toBe(0)
+    expect(res.stdout).toBe("")
+    expect(res.stderr).toBe("")
+  })
+
+  test("--check 對異常 JSON 列出問題並回傳 exit code 1（不輸出修復結果）", () => {
+    const res = runCli(["--check"], '{"items":[1,2,3')
+    expect(res.status).toBe(1)
+    expect(res.stdout).toBe("")
+    expect(res.stderr).toContain("missing_closing_bracket")
+    expect(res.stderr).toContain("missing_closing_brace")
+  })
+
+  test("--check 對無法修復的 JSON 輸出錯誤並回傳 exit code 1", () => {
+    const res = runCli(["--check"], '{"a"::1}')
+    expect(res.status).toBe(1)
+    expect(res.stdout).toBe("")
+    expect(res.stderr).toContain("JSON Syntax Error")
+  })
+
+  test("--report 輸出修復結果到 stdout 並將診斷清單印到 stderr", () => {
+    const res = runCli(["--report"], '{"items":[1,2,3')
+    expect(res.status).toBe(0)
+    expect(JSON.parse(res.stdout)).toEqual({ items: [1, 2, 3] })
+    expect(res.stderr).toContain("missing_closing_bracket")
+    expect(res.stderr).toContain("missing_closing_brace")
+  })
+
+  test("--check 搭配 -o 時維持唯讀，不建立也不覆寫輸出檔案", () => {
+    const newOut = path.join(tempDir, "should-not-exist.json")
+    const resNew = runCli(["--check", "-o", newOut], "{name:test}")
+    expect(resNew.status).toBe(1)
+    expect(fs.existsSync(newOut)).toBe(false)
+
+    const existingOut = path.join(tempDir, "existing.json")
+    fs.writeFileSync(existingOut, "ORIGINAL", "utf8")
+    const resExisting = runCli(["--check", "-o", existingOut], "{name:test}")
+    expect(resExisting.status).toBe(1)
+    expect(fs.readFileSync(existingOut, "utf8")).toBe("ORIGINAL")
+  })
+
+  test("--check 對合法多行 JSON 回傳 exit code 0", () => {
+    const res = runCli(["--check"], '{\n  "a": 1,\n  "ok": true\n}')
+    expect(res.status).toBe(0)
+    expect(res.stdout).toBe("")
+    expect(res.stderr).toBe("")
+  })
+
+  test("--check --no-fix-comma 停用補逗號並回報語法錯誤", () => {
+    const res = runCli(["--check", "--no-fix-comma"], '{"a":1 "b":2}')
+    expect(res.status).toBe(1)
+    expect(res.stdout).toBe("")
+    expect(res.stderr).toContain("JSON Syntax Error")
+  })
 })

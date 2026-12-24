@@ -10,9 +10,10 @@
 ```javascript
 // 来自日志或旧版 API 的异常输入
 const bad = '{name:test,active:TRUE,currency:,items:[1,2,3'
-const { result, error } = fix_json(bad)
+const { result, error, fixes } = fix_json(bad)
 // result => '{"name":"test","active":true,"currency":"","items":[1,2,3]}'
 // error  => null（无法修复时会返回行号、列号与上下文）
+// fixes  => 逐条列出修复项，例如 missing_closing_bracket "]"、missing_closing_brace "}"
 ```
 
 ### 适用场景
@@ -62,6 +63,12 @@ fix-json-format input.json -o output.json
 # 停用自动修复漏逗号
 fix-json-format input.json --no-fix-comma
 
+# 只读检测（将问题打印到 stderr，存在任何问题或错误时返回 exit code 1）
+fix-json-format input.json --check
+
+# 输出修复结果并将诊断清单打印到 stderr
+fix-json-format input.json --report
+
 # 显示帮助
 fix-json-format --help
 ```
@@ -80,11 +87,15 @@ import fixJson from "fix-json-format"
 
 ## 使用方式
 ```javascript
-// 返回对象格式（默认）- 包含错误信息
-const { result, error } = fix_json(str)
+// 返回对象格式（默认）- 包含错误信息与 fixes 诊断清单
+const { result, error, fixes } = fix_json(str)
 if (error) {
   console.error(error)
   // 输出: JSON Syntax Error at line 1, column 10: ...
+}
+if (fixes.length > 0) {
+  console.log(fixes)
+  // [{ type: "missing_closing_bracket", line: 1, column: 16, original: "", fixed: "]", message: 'Missing closing bracket "]"' }]
 }
 
 // 向后兼容 - 返回字符串（TypeScript 会自动推导为 string）
@@ -94,7 +105,7 @@ const strResult = fix_json(str, { returnObject: false })
 # ⚙️ 选项
 | 参数 | 类型 | 默认 | 说明 |
 |------|------|------|------|
-| returnObject | boolean | true | 返回 `{ result, error }` 对象，设为 false 返回字符串 |
+| returnObject | boolean | true | 返回 `{ result, error, fixes }` 对象，设为 false 返回字符串 |
 | fixMissingComma | boolean | true | 自动修复漏逗号 |
 
 # 🧪 测试与检查
@@ -119,43 +130,7 @@ echo '{name:"test"}' | npx fix-json-format
 ```
 
 # 📋 更新日志
-
-## v1.1.1
-- 将 `README.md` 切换为英文默认版，并新增 `README.zh-TW.md`（繁体中文）、`README.zh-CN.md`（简体中文）与 `README.ja.md`（日文）及双向语言切换链接
-- 新增 `AGENTS.md`，规范多语言 README 同步与项目开发惯例
-
-## v1.1.0
-- 重构 `fix_json` 核心解析为 `JSON.parse` 快速路径 + 字符串感知扫描器 + stack 括号平衡，保留转义字符与字符串内容，空值字段补成 `""`，大写 `TRUE` / `FALSE` / `NULL` 自动转小写，并兼容 Node.js 24 V8 错误信息位置推算（#1 / PR #6）
-- 新增 `index.mjs` wrapper 修复 ESM 默认导出，并于 `index.d.ts` 补上函数重载（#2 / PR #8）
-- 排除 `test.js` 与 Jest 冲突、修复假阳性判定、整理冲突测试并补齐边界测试（#3 / PR #7）
-- 增强 CLI（显式 `-`、拒绝未知选项与缺少 `-o` 参数、写文件 `try/catch`、`--no-fix-comma`）并新增 `cli.test.js`（#4 / PR #9）
-- 补齐 `package.json` 的 `files` 白名单与 `engines.node`（`>=20.19.0`），迁移至 ESLint 10 flat config、Prettier 与 GitHub Actions CI（#5 / PR #10）
-
-## v1.0.3
-- 新增 CLI 命令行工具
-
-## v1.0.2
-- 新增 TypeScript 类型定义 (.d.ts)
-- 新增 ESM 模块支持
-- 同步版本号
-
-## v1.0.1
-- 新增多余逗号自动修复
-- 新增不平衡括号自动修复
-- 新增字符串值缺少引号修复
-- 性能优化 (Stage 分组 + 替换表)
-
-## v1.0.0
-- 初始版本
-- 修复缺少引号的 key/value
-- 修复缺少逗号
-- 修复空值字段
-- 支持 null/true/false 布尔值
-- 支持数字字段
-- 支持时间格式
-- 支持 IP 格式
-- 支持多行 JSON
-- 错误提示功能
+请见 [CHANGELOG.md](./CHANGELOG.md)。
 
 # 🚀 npm 版本发布
 发布与上架步骤已移至独立文档：[docs/RELEASING.md](./docs/RELEASING.md)。

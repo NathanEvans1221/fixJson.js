@@ -11,6 +11,8 @@ let outputFile = null
 let inputFile = null
 let readFromStdin = false
 let fixMissingComma = true
+let checkOnly = false
+let showReport = false
 
 for (let i = 0; i < args.length; i++) {
   const arg = args[i]
@@ -20,6 +22,10 @@ for (let i = 0; i < args.length; i++) {
     showVersion = true
   } else if (arg === "--no-fix-comma") {
     fixMissingComma = false
+  } else if (arg === "--check") {
+    checkOnly = true
+  } else if (arg === "--report") {
+    showReport = true
   } else if (arg === "-o" || arg === "--output") {
     const nextArg = args[i + 1]
     if (!nextArg || nextArg.startsWith("-")) {
@@ -62,6 +68,8 @@ if (showHelp) {
   -v, --version      顯示版本
   -o, --output       輸出到檔案
   --no-fix-comma     停用自動修復漏逗號
+  --check            唯讀檢測，列出問題並在有錯誤或需修復時回傳 exit code 1
+  --report           輸出修復結果並將診斷清單印到 stderr
   -                  從標準輸入讀取
 
 範例:
@@ -69,7 +77,9 @@ if (showHelp) {
   cat input.json | fix-json-format
   cat input.json | fix-json-format -
   fix-json-format input.json -o output.json
-  fix-json-format input.json --no-fix-comma`)
+  fix-json-format input.json --no-fix-comma
+  fix-json-format input.json --check
+  fix-json-format input.json --report`)
   process.exit(0)
 }
 
@@ -111,7 +121,27 @@ if (inputFile) {
   input = fs.readFileSync(0, "utf8")
 }
 
-const { result, error } = fix_json(input, { fixMissingComma })
+function printFixesReport(fixes) {
+  for (const fix of fixes) {
+    console.error(`${fix.line}:${fix.column} [${fix.type}] ${fix.message}`)
+  }
+}
+
+const { result, error, fixes } = fix_json(input, { fixMissingComma })
+
+if (checkOnly) {
+  if (fixes.length > 0) {
+    printFixesReport(fixes)
+  }
+  if (error) {
+    console.error(error)
+  }
+  process.exit(fixes.length > 0 || error ? 1 : 0)
+}
+
+if (showReport && fixes.length > 0) {
+  printFixesReport(fixes)
+}
 
 if (error) {
   console.error(error)
