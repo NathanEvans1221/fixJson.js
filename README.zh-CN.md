@@ -1,11 +1,24 @@
 [English](./README.md) | [繁體中文](./README.zh-TW.md) | 简体中文 | [日本語](./README.ja.md)
 
 # 🛠️ fixJson.js
-✨ 修复不正常的 JSON 数据格式，并提供清晰的错误定位功能！ 🧹
+✨ 找出异常 JSON 的真正问题，并在需要时可控修复 — 不再盲猜错误，也避免静默改坏数据！ 🧹
 
-> 💡 **核心优势：** 当你遇到格式错误的 JSON 导致解析失败时，不需要再打开 IDE 或其他工具进行调试。`fixJson.js` 提供了调试提示功能，能够在修复失败或遇到语法错误时，准确指出错误发生的行号与位置，帮助你快速定位问题！
+> 💡 **解决什么痛点：** 当 API、Webhook、系统日志或外部数据传入异常 JSON 时，`JSON.parse()` 的错误信息往往不够清晰（在 Node.js 24 V8 的部分 `Unexpected token` 信息中甚至缺少位置信息）；而盲目静默修复的工具则可能把上游 bug 藏起来，变成“看似合法但数据错误”的隐患。`fixJson.js` 帮助你**精准定位问题行号、列号与上下文**，并在确定需要抢救时**安全修复常见格式缺陷**，且不改动合法 JSON 与字符串内容。
 
 ![fixJson.js logo](./assets/logo.svg)
+
+```javascript
+// 来自日志或旧版 API 的异常输入
+const bad = '{name:test,active:TRUE,currency:,items:[1,2,3'
+const { result, error } = fix_json(bad)
+// result => '{"name":"test","active":true,"currency":"","items":[1,2,3]}'
+// error  => null（无法修复时会返回行号、列号与上下文）
+```
+
+### 适用场景
+- **诊断上游问题**：在 JSON 无法修复时获取清晰的 `line`、`column` 与上下文（兼容 Node.js 24 V8 错误信息），也可通过 `fixMissingComma: false` / `--no-fix-comma` 停用自动补逗号以便严格排查。
+- **可控数据抢救**：当无法修改上游来源时，安全修复常见格式问题（未加引号 key/value、空值字段、大写 `TRUE`/`FALSE`/`NULL`、多余或缺失逗号、不平衡括号）。
+- **零副作用快速路径**：合法 JSON 直接原样返回，完整保留转义字符与字符串内容。
 
 # 📦 安装
 ```bash

@@ -1,11 +1,24 @@
 English | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)
 
 # 🛠️ fixJson.js
-✨ Repair malformed JSON strings with clear debugging error locations! 🧹
+✨ Diagnose and repair malformed JSON — pinpoint the exact problem instead of guessing or silently corrupting data! 🧹
 
-> 💡 **Key Benefit:** When malformed JSON fails to parse, you no longer need to open an IDE or external validator just to locate the syntax issue. `fixJson.js` repairs common JSON defects and reports the exact line, column, and surrounding context when input cannot be repaired.
+> 💡 **The Problem It Solves:** When malformed JSON arrives from APIs, webhooks, logs, or external outputs, `JSON.parse()` often stops at a cryptic error (sometimes missing line/column details in Node.js 24 V8), while blind auto-repair can hide upstream bugs by silently turning broken payloads into "valid but wrong" data. `fixJson.js` helps you **pinpoint syntax errors with exact line, column, and context**, and **safely repair common defects** when recovery is needed — without touching valid JSON or string contents.
 
 ![fixJson.js logo](./assets/logo.svg)
+
+```javascript
+// Malformed input from a log / legacy API
+const bad = '{name:test,active:TRUE,currency:,items:[1,2,3'
+const { result, error } = fix_json(bad)
+// result => '{"name":"test","active":true,"currency":"","items":[1,2,3]}'
+// error  => null (or line, column & context when unfixable)
+```
+
+### When to use it
+- **Diagnose upstream issues**: Get clear `line`, `column`, and surrounding context when JSON fails to parse (works on Node.js 24 V8 `Unexpected token` messages), and toggle `fixMissingComma: false` / `--no-fix-comma` when you want stricter detection.
+- **Controlled recovery**: Safely recover common real-world defects (unquoted keys/values, empty values, uppercase `TRUE`/`FALSE`/`NULL`, trailing/missing commas, unbalanced brackets) when you cannot change the upstream source.
+- **Zero-risk fast path**: Valid JSON returns unchanged via `JSON.parse()`, leaving escapes and string contents intact.
 
 # 📦 Installation
 ```bash
