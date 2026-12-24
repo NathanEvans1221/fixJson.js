@@ -13,6 +13,8 @@ let readFromStdin = false
 let fixMissingComma = true
 let checkOnly = false
 let showReport = false
+let pretty = false
+let indent = null
 
 for (let i = 0; i < args.length; i++) {
   const arg = args[i]
@@ -26,6 +28,16 @@ for (let i = 0; i < args.length; i++) {
     checkOnly = true
   } else if (arg === "--report") {
     showReport = true
+  } else if (arg === "--pretty") {
+    pretty = true
+  } else if (arg === "--indent") {
+    const nextArg = args[i + 1]
+    if (!nextArg || !/^\d+$/.test(nextArg) || Number(nextArg) > 10) {
+      console.error(`錯誤: 選項 "${arg}" 需要 0 到 10 之間的整數`)
+      process.exit(1)
+    }
+    indent = Number(nextArg)
+    i++
   } else if (arg === "-o" || arg === "--output") {
     const nextArg = args[i + 1]
     if (!nextArg || nextArg.startsWith("-")) {
@@ -70,6 +82,8 @@ if (showHelp) {
   --no-fix-comma     停用自動修復漏逗號
   --check            唯讀檢測，列出問題並在有錯誤或需修復時回傳 exit code 1
   --report           輸出修復結果並將診斷清單印到 stderr
+  --pretty           以 2 空格縮排格式化輸出
+  --indent <n>       以 n 空格（0-10）縮排格式化輸出
   -                  從標準輸入讀取
 
 範例:
@@ -79,7 +93,9 @@ if (showHelp) {
   fix-json-format input.json -o output.json
   fix-json-format input.json --no-fix-comma
   fix-json-format input.json --check
-  fix-json-format input.json --report`)
+  fix-json-format input.json --report
+  fix-json-format input.json --pretty
+  fix-json-format input.json --indent 4`)
   process.exit(0)
 }
 
@@ -149,6 +165,9 @@ if (error) {
   process.exit(1)
 }
 
-if (!writeOutput(outputFile, result)) {
+const resolvedIndent = indent !== null ? indent : pretty ? 2 : null
+const output = resolvedIndent !== null ? JSON.stringify(JSON.parse(result), null, resolvedIndent) : result
+
+if (!writeOutput(outputFile, output)) {
   process.exit(1)
 }

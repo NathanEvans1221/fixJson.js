@@ -69,6 +69,10 @@ fix-json-format input.json --check
 # 修復結果を出力しつつ診断リストを stderr に表示
 fix-json-format input.json --report
 
+# 整形して出力（デフォルト 2 スペース、または 0-10 スペースを指定）
+fix-json-format input.json --pretty
+fix-json-format input.json --indent 4
+
 # ヘルプを表示
 fix-json-format --help
 ```

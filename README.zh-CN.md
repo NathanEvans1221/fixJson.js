@@ -69,6 +69,10 @@ fix-json-format input.json --check
 # 输出修复结果并将诊断清单打印到 stderr
 fix-json-format input.json --report
 
+# 格式化缩进输出（默认 2 空格，或指定 0-10 空格）
+fix-json-format input.json --pretty
+fix-json-format input.json --indent 4
+
 # 显示帮助
 fix-json-format --help
 ```

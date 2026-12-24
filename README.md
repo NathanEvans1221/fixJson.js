@@ -69,6 +69,10 @@ fix-json-format input.json --check
 # Repair and print the diagnostic fix list to stderr
 fix-json-format input.json --report
 
+# Pretty-print output (2 spaces, or custom 0-10 spaces)
+fix-json-format input.json --pretty
+fix-json-format input.json --indent 4
+
 # Show help
 fix-json-format --help
 ```
