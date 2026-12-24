@@ -1,4 +1,4 @@
-[English](./README.md) | 繁體中文
+[English](./README.md) | 繁體中文 | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)
 
 # 🛠️ fixJson.js
 ✨ 修正不正常的 JSON 資料格式，並提供強大的偵錯功能！ 🧹
@@ -106,6 +106,10 @@ echo '{name:"test"}' | npx fix-json-format
 ```
 
 # 📋 更新日誌
+
+## v1.1.1
+- 將預設 `README.md` 改為英文版，並新增 `README.zh-TW.md`（繁體中文）、`README.zh-CN.md`（簡體中文）與 `README.ja.md`（日文）及雙向語言切換連結
+- 新增 `AGENTS.md`，規範多語系 README 同步與專案開發慣例
 
 ## v1.1.0
 - 重構 `fix_json` 核心解析為 `JSON.parse` 快速路徑 + 字串感知掃描器 + stack 括號平衡，保留跳脫字元與字串內容，空值欄位補成 `""`，大寫 `TRUE` / `FALSE` / `NULL` 自動轉小寫，並相容 Node.js 24 V8 錯誤訊息位置推算（#1 / PR #6）

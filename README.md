@@ -1,4 +1,4 @@
-English | [繁體中文](./README.zh-TW.md)
+English | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)
 
 # 🛠️ fixJson.js
 ✨ Repair malformed JSON strings with clear debugging error locations! 🧹
@@ -106,6 +106,10 @@ echo '{name:"test"}' | npx fix-json-format
 ```
 
 # 📋 Changelog
+
+## v1.1.1
+- Switched default `README.md` to English and added `README.zh-TW.md` (Traditional Chinese), `README.zh-CN.md` (Simplified Chinese), and `README.ja.md` (Japanese) with bidirectional language switchers
+- Added `AGENTS.md` documenting multi-language README sync rules and project conventions
 
 ## v1.1.0
 - Refactored `fix_json` core to use a `JSON.parse` fast path, string-aware scanner, and stack-based bracket balancing; preserves escapes and string contents, fills empty values with `""`, lowercases unquoted `TRUE` / `FALSE` / `NULL`, and supports Node.js 24 V8 error location lookup (#1 / PR #6)

@@ -1,6 +1,6 @@
 {
   "name": "fix-json-format",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "修正不正常的 json 資料格式",
   "main": "index.js",
   "module": "index.mjs",

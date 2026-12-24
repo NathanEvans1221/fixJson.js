@@ -14,11 +14,13 @@
 
 ## 文件同步規範
 
-- `README.md`（英文預設版）與 `README.zh-TW.md`（繁體中文版）**必須保持同步更新**。
-- 凡是修改安裝方式、功能說明、環境需求、CLI 選項、API 範例、選項表、測試／檢查指令、更新日誌或發佈說明，必須在同一次變更中同時更新兩邊檔案。
-- 兩份檔案頂部必須保留雙向語言切換連結：
-  - `README.md`：`English | [繁體中文](./README.zh-TW.md)`
-  - `README.zh-TW.md`：`[English](./README.md) | 繁體中文`
+- `README.md`（英文預設版）、`README.zh-TW.md`（繁體中文）、`README.zh-CN.md`（簡體中文）與 `README.ja.md`（日文）**必須保持同步更新**。
+- 凡是修改安裝方式、功能說明、環境需求、CLI 選項、API 範例、選項表、測試／檢查指令、更新日誌或發佈說明，必須在同一次變更中同時更新全部四份檔案。
+- 四份檔案頂部必須保留四向語言切換連結：
+  - `README.md`：`English | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)`
+  - `README.zh-TW.md`：`[English](./README.md) | 繁體中文 | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)`
+  - `README.zh-CN.md`：`[English](./README.md) | [繁體中文](./README.zh-TW.md) | 简体中文 | [日本語](./README.ja.md)`
+  - `README.ja.md`：`[English](./README.md) | [繁體中文](./README.zh-TW.md) | [简体中文](./README.zh-CN.md) | 日本語`
 
 ## 開發與設計慣例
 
