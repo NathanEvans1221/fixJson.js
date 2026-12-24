@@ -29,7 +29,8 @@
     "test": "jest",
     "test:legacy": "node test.js",
     "lint": "eslint index.js index.mjs bin/cli.js index.test.js cli.test.js test.js",
-    "format:check": "prettier --check index.js index.mjs index.d.ts bin/cli.js index.test.js cli.test.js test.js"
+    "format:check": "prettier --check index.js index.mjs index.d.ts bin/cli.js index.test.js cli.test.js test.js",
+    "typecheck": "tsc --noEmit --strict --moduleResolution bundler --module esnext types.test-d.ts"
   },
   "repository": {
     "type": "git",
@@ -47,7 +48,8 @@
   "devDependencies": {
     "eslint": "^10.17.0",
     "jest": "^30.2.0",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   },
   "jest": {
     "testPathIgnorePatterns": [
