@@ -3,6 +3,8 @@ export type FixEntryType =
   | "missing_opening_bracket"
   | "missing_closing_brace"
   | "missing_closing_bracket"
+  | "extra_closing_brace"
+  | "extra_closing_bracket"
   | "missing_comma"
   | "trailing_comma"
   | "duplicate_comma"
@@ -10,6 +12,9 @@ export type FixEntryType =
   | "unquoted_value"
   | "empty_value"
   | "uppercase_keyword"
+  | "single_quoted_string"
+  | "json_comment"
+  | "unescaped_newline"
 
 export interface FixEntry {
   /** 修復類型代碼 */

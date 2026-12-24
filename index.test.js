@@ -9,6 +9,8 @@ const ALLOWED_FIX_TYPES = new Set([
   "missing_opening_bracket",
   "missing_closing_brace",
   "missing_closing_bracket",
+  "extra_closing_brace",
+  "extra_closing_bracket",
   "missing_comma",
   "trailing_comma",
   "duplicate_comma",
@@ -16,6 +18,9 @@ const ALLOWED_FIX_TYPES = new Set([
   "unquoted_value",
   "empty_value",
   "uppercase_keyword",
+  "single_quoted_string",
+  "json_comment",
+  "unescaped_newline",
 ])
 
 function assertValidFixesSchema(fixes) {
@@ -484,6 +489,68 @@ describe("fix_json", () => {
       for (const required of ["index.js", "index.mjs", "index.d.ts", "bin/", "assets/logo.svg"]) {
         expect(pkg.files).toContain(required)
       }
+    })
+  })
+
+  describe("Issue #12 邊界修復回歸測試", () => {
+    test("單引號字串轉換為雙引號並保留內部引號與跳脫", () => {
+      const { result, error, fixes } = fix_json("{'name':'O\\'Brien','msg':'say \"hi\"','ok':true}")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ name: "O'Brien", msg: 'say "hi"', ok: true })
+      assertValidFixesSchema(fixes)
+      expect(fixes.filter((f) => f.type === "single_quoted_string").length).toBeGreaterThanOrEqual(4)
+    })
+
+    test("移除 JSONC 行註解與區塊註解且不影響字串內 URL", () => {
+      const input = '{\n  // header comment\n  "url": "https://example.com/a/*b*/c", /* inline */\n  "name": "test"\n}'
+      const { result, error, fixes } = fix_json(input)
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ url: "https://example.com/a/*b*/c", name: "test" })
+      assertValidFixesSchema(fixes)
+      expect(fixes.filter((f) => f.type === "json_comment")).toHaveLength(2)
+    })
+
+    test("未加引號物件值後方的行註解可正確移除", () => {
+      const { result, error, fixes } = fix_json("{name:test // trailing note\n}")
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ name: "test" })
+      assertValidFixesSchema(fixes)
+      expect(fixes.some((f) => f.type === "json_comment")).toBe(true)
+    })
+
+    test("雙引號字串內未跳脫換行轉為合法跳脫", () => {
+      const { result, error, fixes } = fix_json('{"a":"line1\nline2","b":"win\r\nend"}')
+      expect(error).toBeNull()
+      expect(JSON.parse(result)).toEqual({ a: "line1\nline2", b: "win\r\nend" })
+      assertValidFixesSchema(fixes)
+      expect(fixes.filter((f) => f.type === "unescaped_newline")).toHaveLength(2)
+    })
+
+    test("移除外層已閉合後的冗餘結尾括號且保留缺少開頭括號修復", () => {
+      const extraBrace = fix_json('{"a":1}}')
+      expect(extraBrace.error).toBeNull()
+      expect(JSON.parse(extraBrace.result)).toEqual({ a: 1 })
+      assertValidFixesSchema(extraBrace.fixes)
+      expect(extraBrace.fixes).toEqual([
+        {
+          type: "extra_closing_brace",
+          line: 1,
+          column: 8,
+          original: "}",
+          fixed: "",
+          message: 'Removed extra closing brace "}"',
+        },
+      ])
+
+      const extraBracket = fix_json("[1,2]]")
+      expect(extraBracket.error).toBeNull()
+      expect(JSON.parse(extraBracket.result)).toEqual([1, 2])
+      assertValidFixesSchema(extraBracket.fixes)
+      expect(extraBracket.fixes[0].type).toBe("extra_closing_bracket")
+
+      const missingOpen = fix_json('"name":"test","value":123}')
+      expect(missingOpen.error).toBeNull()
+      expect(JSON.parse(missingOpen.result)).toEqual({ name: "test", value: 123 })
     })
   })
 })

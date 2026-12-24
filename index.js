@@ -71,26 +71,122 @@ function readWhitespace(str, start) {
   return i
 }
 
+function readComment(str, start) {
+  if (str[start] !== "/") return null
+  if (str[start + 1] === "/") {
+    let i = start + 2
+    while (i < str.length && str[i] !== "\n" && str[i] !== "\r") {
+      i++
+    }
+    return { end: i, original: str.slice(start, i), closed: true }
+  }
+  if (str[start + 1] === "*") {
+    const closeIdx = str.indexOf("*/", start + 2)
+    if (closeIdx === -1) {
+      return { end: str.length, original: str.slice(start), closed: false }
+    }
+    return { end: closeIdx + 2, original: str.slice(start, closeIdx + 2), closed: true }
+  }
+  return null
+}
+
 /**
- * 讀取雙引號字串，完整保留跳脫字元內容
+ * 讀取雙引號字串，保留合法跳脫字元並將未跳脫換行轉為合法跳脫序列
  * @param {string} str
  * @param {number} start
- * @returns {{ raw: string, end: number, closed: boolean }}
+ * @returns {{ raw: string, end: number, closed: boolean, newlineFixes: Array<{ pos: number, original: string, fixed: string }> }}
  */
 function readQuotedString(str, start) {
+  const parts = []
+  const newlineFixes = []
+  let segmentStart = start
   let i = start + 1
+
   while (i < str.length) {
     const char = str[i]
     if (char === "\\") {
       i += 2
       continue
     }
+    if (char === "\r" || char === "\n") {
+      const isCrLf = char === "\r" && str[i + 1] === "\n"
+      const original = isCrLf ? "\r\n" : char
+      const fixed = isCrLf ? "\\r\\n" : char === "\n" ? "\\n" : "\\r"
+      parts.push(str.slice(segmentStart, i), fixed)
+      newlineFixes.push({ pos: i, original, fixed })
+      i += original.length
+      segmentStart = i
+      continue
+    }
     if (char === '"') {
-      return { raw: str.slice(start, i + 1), end: i + 1, closed: true }
+      const end = i + 1
+      if (newlineFixes.length === 0) {
+        return { raw: str.slice(start, end), end, closed: true, newlineFixes }
+      }
+      parts.push(str.slice(segmentStart, end))
+      return { raw: parts.join(""), end, closed: true, newlineFixes }
     }
     i++
   }
-  return { raw: str.slice(start), end: str.length, closed: false }
+
+  if (newlineFixes.length === 0) {
+    return { raw: str.slice(start), end: str.length, closed: false, newlineFixes }
+  }
+  parts.push(str.slice(segmentStart))
+  return { raw: parts.join(""), end: str.length, closed: false, newlineFixes }
+}
+
+/**
+ * 讀取單引號字串並轉換為合法雙引號 JSON 字串
+ * @param {string} str
+ * @param {number} start
+ * @returns {{ raw: string, original: string, end: number, closed: boolean, newlineFixes: Array<{ pos: number, original: string, fixed: string }> }}
+ */
+function readSingleQuotedString(str, start) {
+  let content = ""
+  const newlineFixes = []
+  let i = start + 1
+
+  while (i < str.length) {
+    const char = str[i]
+    if (char === "\\") {
+      const next = str[i + 1]
+      if (next === "'") {
+        content += "'"
+        i += 2
+        continue
+      }
+      if (next !== undefined) {
+        content += char + next
+        i += 2
+        continue
+      }
+      content += char
+      i++
+      continue
+    }
+    if (char === '"') {
+      content += '\\"'
+      i++
+      continue
+    }
+    if (char === "\r" || char === "\n") {
+      const isCrLf = char === "\r" && str[i + 1] === "\n"
+      const original = isCrLf ? "\r\n" : char
+      const fixed = isCrLf ? "\\r\\n" : char === "\n" ? "\\n" : "\\r"
+      content += fixed
+      newlineFixes.push({ pos: i, original, fixed })
+      i += original.length
+      continue
+    }
+    if (char === "'") {
+      return { raw: '"' + content + '"', original: str.slice(start, i + 1), end: i + 1, closed: true, newlineFixes }
+    }
+    content += char
+    i++
+  }
+
+  return { raw: '"' + content, original: str.slice(start), end: str.length, closed: false, newlineFixes }
 }
 
 function formatScalarToken(raw) {
@@ -112,10 +208,22 @@ function formatScalarToken(raw) {
  */
 function looksLikeObjectKeyStart(str, start) {
   let i = readWhitespace(str, start)
+  while (i < str.length) {
+    const comment = readComment(str, i)
+    if (!comment || !comment.closed) break
+    i = readWhitespace(str, comment.end)
+  }
   if (i >= str.length) return false
 
   if (str[i] === '"') {
     const quoted = readQuotedString(str, i)
+    if (!quoted.closed) return false
+    i = readWhitespace(str, quoted.end)
+    return str[i] === ":"
+  }
+
+  if (str[i] === "'") {
+    const quoted = readSingleQuotedString(str, i)
     if (!quoted.closed) return false
     i = readWhitespace(str, quoted.end)
     return str[i] === ":"
@@ -132,7 +240,8 @@ function looksLikeObjectKeyStart(str, start) {
     str[i] !== "," &&
     str[i] !== "}" &&
     str[i] !== "]" &&
-    str[i] !== '"'
+    str[i] !== '"' &&
+    str[i] !== "'"
   ) {
     i++
   }
@@ -152,6 +261,7 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
   const fixes = []
   let prefix = ""
   let output = ""
+  let hasClosedTopLevel = false
   let i = 0
 
   const topFrame = () => stack[stack.length - 1]
@@ -161,11 +271,19 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
     fixes.push({ type, line, column, original, fixed, message })
   }
 
+  const recordNewlineFixes = (newlineFixes) => {
+    for (const nf of newlineFixes) {
+      recordFix(nf.pos, "unescaped_newline", nf.original, nf.fixed, "Escaped literal newline in string")
+    }
+  }
+
   const popTop = () => {
     const frame = stack.pop()
     output += frame.kind === "{" ? "}" : "]"
     if (stack.length > 0) {
       topFrame().state = "afterValue"
+    } else {
+      hasClosedTopLevel = true
     }
   }
 
@@ -193,6 +311,16 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
 
     if (matchIndex === -1) {
       const isBrace = targetKind === "{"
+      if (hasClosedTopLevel) {
+        recordFix(
+          pos,
+          isBrace ? "extra_closing_brace" : "extra_closing_bracket",
+          closer,
+          "",
+          isBrace ? 'Removed extra closing brace "}"' : 'Removed extra closing bracket "]"'
+        )
+        return
+      }
       recordFix(
         pos,
         isBrace ? "missing_opening_brace" : "missing_opening_bracket",
@@ -228,6 +356,14 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
       break
     }
 
+    const comment = readComment(str, i)
+    if (comment && comment.closed) {
+      recordFix(i, "json_comment", comment.original, "", "Removed JSON comment")
+      output += ws
+      i = comment.end
+      continue
+    }
+
     const char = str[i]
     const frame = topFrame()
 
@@ -252,6 +388,21 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
       }
       if (char === '"') {
         const quoted = readQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        output += ws + quoted.raw
+        i = quoted.end
+        continue
+      }
+      if (char === "'") {
+        const quoted = readSingleQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        recordFix(
+          i,
+          "single_quoted_string",
+          quoted.original,
+          quoted.raw,
+          "Converted single-quoted string to double quotes"
+        )
         output += ws + quoted.raw
         i = quoted.end
         continue
@@ -289,6 +440,22 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
       }
       if (char === '"') {
         const quoted = readQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        output += ws + quoted.raw
+        frame.state = quoted.closed ? "colon" : "afterValue"
+        i = quoted.end
+        continue
+      }
+      if (char === "'") {
+        const quoted = readSingleQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        recordFix(
+          i,
+          "single_quoted_string",
+          quoted.original,
+          quoted.raw,
+          "Converted single-quoted string to double quotes"
+        )
         output += ws + quoted.raw
         frame.state = quoted.closed ? "colon" : "afterValue"
         i = quoted.end
@@ -377,6 +544,22 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
       }
       if (char === '"') {
         const quoted = readQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        output += ws + quoted.raw
+        frame.state = "afterValue"
+        i = quoted.end
+        continue
+      }
+      if (char === "'") {
+        const quoted = readSingleQuotedString(str, i)
+        recordNewlineFixes(quoted.newlineFixes)
+        recordFix(
+          i,
+          "single_quoted_string",
+          quoted.original,
+          quoted.raw,
+          "Converted single-quoted string to double quotes"
+        )
         output += ws + quoted.raw
         frame.state = "afterValue"
         i = quoted.end
@@ -385,7 +568,7 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
 
       const valueStart = i
       if (frame.kind === "{") {
-        // 物件的未加引號純量值允許含冒號與空白（例如時間、IP、URL），遇結構字元或換行才結束
+        // 物件的未加引號純量值允許含冒號與空白（例如時間、IP、URL），遇結構字元、換行或前置空白的註解才結束
         while (
           i < str.length &&
           str[i] !== "," &&
@@ -394,8 +577,16 @@ function repairJsonString(str, fixMissingComma, baseOffset = { line: 1, column: 
           str[i] !== "\n" &&
           str[i] !== "\r"
         ) {
-          if (str[i] === '"' && i > valueStart && isWhitespace(str[i - 1]) && looksLikeObjectKeyStart(str, i)) {
-            break
+          if (i > valueStart && isWhitespace(str[i - 1])) {
+            if (str[i] === '"' && looksLikeObjectKeyStart(str, i)) {
+              break
+            }
+            if (str[i] === "'" && looksLikeObjectKeyStart(str, i)) {
+              break
+            }
+            if (str[i] === "/" && (str[i + 1] === "/" || str[i + 1] === "*")) {
+              break
+            }
           }
           i++
         }
