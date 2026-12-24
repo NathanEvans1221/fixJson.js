@@ -1,7 +1,7 @@
 {
   "name": "fix-json-format",
   "version": "1.1.1",
-  "description": "修正不正常的 json 資料格式",
+  "description": "Zero-dependency JSON diagnostics and repair — pinpoint syntax errors and safely fix malformed JSON, with CLI & TypeScript support",
   "main": "index.js",
   "module": "index.mjs",
   "types": "index.d.ts",
@@ -37,7 +37,16 @@
     "url": "git+https://github.com/chiisen/fixJson.js.git"
   },
   "keywords": [
-    "json"
+    "json",
+    "json-repair",
+    "fix-json",
+    "json-diagnostics",
+    "malformed-json",
+    "json-validator",
+    "json-formatter",
+    "cli",
+    "typescript",
+    "zero-dependency"
   ],
   "author": "sam",
   "license": "ISC",
