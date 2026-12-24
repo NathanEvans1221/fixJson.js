@@ -5,6 +5,15 @@
   "main": "index.js",
   "module": "index.mjs",
   "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.mjs",
+    "index.d.ts",
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "bin": {
     "fix-json-format": "./bin/cli.js"
   },
@@ -17,7 +26,9 @@
   },
   "scripts": {
     "test": "jest",
-    "test:legacy": "node test.js"
+    "test:legacy": "node test.js",
+    "lint": "eslint index.js index.mjs bin/cli.js index.test.js cli.test.js test.js",
+    "format:check": "prettier --check index.js index.mjs index.d.ts bin/cli.js index.test.js cli.test.js test.js"
   },
   "repository": {
     "type": "git",
@@ -33,7 +44,9 @@
   },
   "homepage": "https://github.com/chiisen/fixJson.js#readme",
   "devDependencies": {
-    "jest": "^30.2.0"
+    "eslint": "^10.17.0",
+    "jest": "^30.2.0",
+    "prettier": "^3.10.3"
   },
   "jest": {
     "testPathIgnorePatterns": [

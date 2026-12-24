@@ -96,7 +96,7 @@ const testCases = [
   },
   {
     name: "字串值缺少引號",
-    input: '{name:test,value:123}',
+    input: "{name:test,value:123}",
   },
 ]
 

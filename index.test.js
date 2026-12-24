@@ -166,7 +166,7 @@ describe("fix_json", () => {
 
   describe("字串值缺少引號", () => {
     test("字串值缺少引號", () => {
-      const { result, error } = fix_json('{name:test,value:123}')
+      const { result, error } = fix_json("{name:test,value:123}")
       expect(error).toBeNull()
       expect(JSON.parse(result)).toEqual({ name: "test", value: 123 })
     })

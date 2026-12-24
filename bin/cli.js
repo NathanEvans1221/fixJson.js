@@ -92,7 +92,7 @@ let input
 if (inputFile) {
   try {
     input = fs.readFileSync(inputFile, "utf8")
-  } catch (e) {
+  } catch (_e) {
     console.error(`錯誤: 無法讀取檔案 "${inputFile}"`)
     process.exit(1)
   }
